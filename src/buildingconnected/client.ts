@@ -29,11 +29,11 @@ function buildQueryString(params?: QueryParams): string {
     for (const [key, value] of Object.entries(params)) {
         if (value === undefined || value === null) continue;
         if (Array.isArray(value)) {
-            for (const item of value) {
-                if (item !== undefined && item !== null) {
-                    search.append(key, String(item));
-                }
-            }
+            const joined = value
+                .filter((item) => item !== undefined && item !== null)
+                .map(String)
+                .join(",");
+            if (joined) search.set(key, joined);
         } else {
             search.set(key, String(value));
         }
@@ -105,8 +105,10 @@ export const buildingConnectedClient = {
             `/bids/${encodeURIComponent(bidId)}/line-items${buildQueryString(params)}`,
         );
     },
-    getBidPlugs(bidId: string) {
-        return request<unknown>(`/bids/${encodeURIComponent(bidId)}/plugs`);
+    getBidPlugs(bidId: string, params?: QueryParams) {
+        return request<unknown>(
+            `/bids/${encodeURIComponent(bidId)}/plugs${buildQueryString(params)}`,
+        );
     },
     getContact(contactId: string) {
         return request<unknown>(`/contacts/${encodeURIComponent(contactId)}`);
@@ -117,7 +119,7 @@ export const buildingConnectedClient = {
     listInviteNotes(params?: QueryParams) {
         return request<unknown>(`/invite-notes${buildQueryString(params)}`);
     },
-    createInviteNote(body: unknown) {
+    createInviteNote(body: { note: string; inviteId: string }) {
         return request<unknown>(`/invite-notes`, {
             method: "POST",
             body: JSON.stringify(body),

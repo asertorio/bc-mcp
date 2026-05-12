@@ -3,31 +3,73 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { buildingConnectedClient } from "../buildingconnected/client.js";
 import { toolError, toolResult } from "./shared.js";
 
-// Endpoints:
-//   list_bids            -> GET /bids
-//   get_bid              -> GET /bids/{bidId}
-//   get_bid_attachment   -> GET /bids/{bidId}/attachments/{attachmentId}
-//   list_bid_line_items  -> GET /bids/{bidId}/line-items
-//   list_bid_plugs       -> GET /bids/{bidId}/plugs
 // Docs:
 // https://aps.autodesk.com/en/docs/buildingconnected/v2/reference/http/buildingconnected-bids-GET/
+// https://aps.autodesk.com/en/docs/buildingconnected/v2/reference/http/buildingconnected-bids-:bidId-GET/
+// https://aps.autodesk.com/en/docs/buildingconnected/v2/reference/http/buildingconnected-bids-:bidId-attachments-:attachmentId-GET/
+// https://aps.autodesk.com/en/docs/buildingconnected/v2/reference/http/buildingconnected-bids-:bidId-line-items-GET/
+// https://aps.autodesk.com/en/docs/buildingconnected/v2/reference/http/buildingconnected-bids-:bidId-plugs-GET/
 export function registerBidTools(server: McpServer): void {
     server.registerTool(
         "list_bids",
         {
             title: "List bids",
-            description: "List bids. Maps to GET /bids.",
+            description:
+                "List bids the user has access to. By default only bids received by the user's company; set includeExternal=true (with one of the supported filters) to also include external. Scope: data:read.",
             inputSchema: {
+                cursor: z.string().optional().describe("cursorState token."),
                 limit: z.number().int().min(1).max(100).optional(),
-                offset: z.number().int().min(0).optional(),
+                projectId: z.string().optional(),
+                bidPackageId: z.string().optional(),
+                inviteId: z.string().optional(),
+                currentAccLinkedProjectId: z.string().optional(),
+                bidderCompanyId: z.string().optional(),
+                updatedAt: z
+                    .string()
+                    .optional()
+                    .describe(
+                        "ISO-8601 datetime or range (e.g. '2024-01-01T00:00:00.000Z..').",
+                    ),
+                onlyLatestRevision: z
+                    .boolean()
+                    .optional()
+                    .describe(
+                        "If true, only return the latest revision per invited company.",
+                    ),
+                includeExternal: z
+                    .boolean()
+                    .optional()
+                    .describe(
+                        "Include bids from external companies (requires one of projectId, bidPackageId, inviteId, or currentAccLinkedProjectId).",
+                    ),
             },
             annotations: { readOnlyHint: true },
         },
-        async ({ limit, offset }) => {
+        async ({
+            cursor,
+            limit,
+            projectId,
+            bidPackageId,
+            inviteId,
+            currentAccLinkedProjectId,
+            bidderCompanyId,
+            updatedAt,
+            onlyLatestRevision,
+            includeExternal,
+        }) => {
             try {
                 const data = await buildingConnectedClient.listBids({
+                    cursorState: cursor,
                     limit,
-                    offset,
+                    "filter[projectId]": projectId,
+                    "filter[bidPackageId]": bidPackageId,
+                    "filter[inviteId]": inviteId,
+                    "filter[currentAccLinkedProjectId]":
+                        currentAccLinkedProjectId,
+                    "filter[bidderCompanyId]": bidderCompanyId,
+                    "filter[updatedAt]": updatedAt,
+                    onlyLatestRevision,
+                    includeExternal,
                 });
                 return toolResult(data);
             } catch (err) {
@@ -40,7 +82,8 @@ export function registerBidTools(server: McpServer): void {
         "get_bid",
         {
             title: "Get bid",
-            description: "Retrieve a bid by id. Maps to GET /bids/{bidId}.",
+            description:
+                "Retrieve a bid by ID. Maps to GET /bids/{bidId}. Scope: data:read.",
             inputSchema: {
                 bidId: z.string().min(1).describe("The bid ID."),
             },
@@ -61,7 +104,7 @@ export function registerBidTools(server: McpServer): void {
         {
             title: "Get bid attachment",
             description:
-                "Retrieve a single attachment on a bid. Maps to GET /bids/{bidId}/attachments/{attachmentId}.",
+                "Get an attachment on a bid. Returns id, name, and a short-lived signedUrl (expires after 2 minutes). Maps to GET /bids/{bidId}/attachments/{attachmentId}. Scope: data:read.",
             inputSchema: {
                 bidId: z.string().min(1).describe("The bid ID."),
                 attachmentId: z
@@ -89,19 +132,19 @@ export function registerBidTools(server: McpServer): void {
         {
             title: "List bid line items",
             description:
-                "List the line items of a bid. Maps to GET /bids/{bidId}/line-items.",
+                "List the line items of a bid (paginated). Maps to GET /bids/{bidId}/line-items. Scope: data:read.",
             inputSchema: {
                 bidId: z.string().min(1).describe("The bid ID."),
+                cursor: z.string().optional().describe("cursorState token."),
                 limit: z.number().int().min(1).max(100).optional(),
-                offset: z.number().int().min(0).optional(),
             },
             annotations: { readOnlyHint: true },
         },
-        async ({ bidId, limit, offset }) => {
+        async ({ bidId, cursor, limit }) => {
             try {
                 const data = await buildingConnectedClient.getBidLineItems(
                     bidId,
-                    { limit, offset },
+                    { cursorState: cursor, limit },
                 );
                 return toolResult(data);
             } catch (err) {
@@ -115,15 +158,20 @@ export function registerBidTools(server: McpServer): void {
         {
             title: "List bid plugs",
             description:
-                "List the plugs (placeholder line items) of a bid. Maps to GET /bids/{bidId}/plugs.",
+                "List the plugs (bid-levelling adjustments) of a bid. Paginated. Maps to GET /bids/{bidId}/plugs. Scope: data:read.",
             inputSchema: {
                 bidId: z.string().min(1).describe("The bid ID."),
+                cursor: z.string().optional().describe("cursorState token."),
+                limit: z.number().int().min(1).max(100).optional(),
             },
             annotations: { readOnlyHint: true },
         },
-        async ({ bidId }) => {
+        async ({ bidId, cursor, limit }) => {
             try {
-                const data = await buildingConnectedClient.getBidPlugs(bidId);
+                const data = await buildingConnectedClient.getBidPlugs(bidId, {
+                    cursorState: cursor,
+                    limit,
+                });
                 return toolResult(data);
             } catch (err) {
                 return toolError(err);
