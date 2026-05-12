@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { requireBearerToken } from "./auth.js";
+import { isAuthDisabled, requireBearerToken } from "./auth.js";
 import { registerBidPackageTools } from "./tools/bid-packages.js";
 import { registerBidTools } from "./tools/bids.js";
 import { registerContactTools } from "./tools/contacts.js";
@@ -57,4 +57,11 @@ app.all("/mcp", requireBearerToken, async (req: Request, res: Response) => {
 
 app.listen(PORT, () => {
     console.log(`buildingconnected-mcp listening on :${PORT}`);
+    if (isAuthDisabled()) {
+        console.warn(
+            "WARNING: MCP_AUTH_TOKEN is not set — /mcp is OPEN to the public internet.",
+        );
+    } else {
+        console.log("Auth: bearer token required on /mcp.");
+    }
 });

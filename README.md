@@ -58,7 +58,7 @@ The server logs `buildingconnected-mcp listening on :3000`.
 | Variable                     | Required | Description                                                                 |
 |------------------------------|----------|-----------------------------------------------------------------------------|
 | `PORT`                       | no       | Defaults to `3000`. Hosting platforms (Render, Cloud Run, Azure) set this.  |
-| `MCP_AUTH_TOKEN`             | **yes**  | Long random string the managed agent must send as `Authorization: Bearer …` |
+| `MCP_AUTH_TOKEN`             | no       | Long random string sent as `Authorization: Bearer …`. **If unset, `/mcp` is open** — required for MCP clients that don't support a static bearer (e.g. ChatGPT connectors). Anyone who learns the URL can call /mcp in that mode. |
 | `APS_CLIENT_ID`              | **yes**  | APS app client id.                                                          |
 | `APS_CLIENT_SECRET`          | **yes**  | APS app client secret.                                                      |
 | `APS_REFRESH_TOKEN`          | **yes**  | 3-legged refresh token for the user the server acts on behalf of.           |

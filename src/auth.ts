@@ -13,7 +13,15 @@ function requireEnv(name: string): string {
 }
 
 // Layer 1: who is allowed to call this MCP server.
-// The managed agent must send `Authorization: Bearer ${MCP_AUTH_TOKEN}`.
+// If MCP_AUTH_TOKEN is set, requests must send `Authorization: Bearer <token>`.
+// If it is unset/empty, the endpoint is open — used when the MCP client (e.g.
+// ChatGPT connectors) does not support a static bearer. Anyone who learns the
+// URL can then call /mcp, so only run open if the upstream APS tokens are
+// scoped narrowly and you accept that risk.
+export function isAuthDisabled(): boolean {
+    return !process.env.MCP_AUTH_TOKEN;
+}
+
 export function requireBearerToken(
     req: Request,
     res: Response,
@@ -21,7 +29,7 @@ export function requireBearerToken(
 ): void {
     const expected = process.env.MCP_AUTH_TOKEN;
     if (!expected) {
-        res.status(500).json({ error: "MCP_AUTH_TOKEN not configured on server" });
+        next();
         return;
     }
     const header = req.header("authorization") ?? "";
